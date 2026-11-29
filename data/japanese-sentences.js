@@ -2214,5 +2214,160 @@ window.INITIAL_SENTENCES = [
     "romaji": "tsumaranai kekkonshiki",
     "kanji": "つまらない結婚式",
     "kana": "つまらないけっこんしき"
+  },
+  {
+    "type": "sentence",
+    "english": "Yes, I greeted the groom’s parents.",
+    "romaji": "hai, shinrou no goryoushin ni aisatsu shimashita.",
+    "kanji": "はい、新郎のご両親に挨拶しました。",
+    "kana": "はい、しんろうのごりょうしんにあいさつしました。",
+    "id": 278
+  },
+  {
+    "type": "sentence",
+    "english": "It was okay. The color of the salad was strange.",
+    "romaji": "maa maa deshita. sarada no iro wa hen deshita.",
+    "kanji": "まあまあでした。サラダの色は変でした。",
+    "kana": "まあまあでした。サラダのいろはへんでした。",
+    "pos": "adverb",
+    "id": 279
+  },
+  {
+    "type": "sentence",
+    "english": "Yes, there was. But it was a terrible band.",
+    "romaji": "hai, imashita. demo hidoi bando deshita.",
+    "kanji": "はい、いました。でもひどいバンドでした。",
+    "kana": "はい、いました。でもひどいバンドでした。",
+    "id": 280
+  },
+  {
+    "type": "sentence",
+    "english": "The wedding was on the sixth.",
+    "romaji": "kekkonshiki wa muika deshita.",
+    "kanji": "結婚式は六日でした。",
+    "kana": "けっこんしきはむいかでした。",
+    "pos": "noun",
+    "id": 281
+  },
+  {
+    "type": "sentence",
+    "english": "The groom didn't greet us.",
+    "romaji": "shinrou wa watashitachi ni aisatsu shimasen deshita.",
+    "kanji": "新郎は私たちに挨拶しませんでした。",
+    "kana": "しんろうはわたしたちにあいさつしませんでした。",
+    "pos": "noun",
+    "id": 282
+  },
+  {
+    "type": "sentence",
+    "english": "I also cried.",
+    "romaji": "watashi mo nakimashita.",
+    "kanji": "私も泣きました。",
+    "kana": "わたしもなきました。",
+    "pos": "noun",
+    "id": 283
+  },
+  {
+    "type": "sentence",
+    "english": "The tables were also low.",
+    "romaji": "teeburu mo hikukatta desu.",
+    "kanji": "テーブルも低かったです。",
+    "kana": "テーブルもひくかったです。",
+    "pos": "noun",
+    "id": 284
+  },
+  {
+    "type": "sentence",
+    "english": "The color of the carpet wasn't stylish.",
+    "romaji": "kaapetto no iro wa oshare janakatta desu.",
+    "kanji": "カーペットの色はおしゃれじゃなかったです。",
+    "kana": "カーペットのいろはおしゃれじゃなかったです。",
+    "pos": "noun",
+    "id": 285
+  },
+  {
+    "type": "sentence",
+    "english": "The bride's suit was lovely!",
+    "romaji": "shinpu no suutsu wa suteki deshita!",
+    "kanji": "新婦のスーツは素敵でした！",
+    "kana": "しんぷのスーツはすてきでした！",
+    "pos": "noun",
+    "id": 286
+  },
+  {
+    "type": "sentence",
+    "english": "I wasn't moved at all.",
+    "romaji": "zenzen kandou shimasen deshita.",
+    "kanji": "全然感動しませんでした。",
+    "kana": "ぜんぜんかんどうしませんでした。",
+    "pos": "adverb",
+    "id": 287
+  },
+  {
+    "type": "sentence",
+    "english": "The groom's relatives were kind.",
+    "romaji": "shinrou no shinseki wa yasashikatta desu.",
+    "kanji": "新郎の親戚は優しかったです。",
+    "kana": "しんろうのしんせきはやさしかったです。",
+    "pos": "noun",
+    "id": 288
+  },
+  {
+    "type": "sentence",
+    "english": "I did not take a video.",
+    "romaji": "douga wo torimasen deshita.",
+    "kanji": "動画を撮りませんでした。",
+    "kana": "どうがをとりませんでした。",
+    "pos": "noun",
+    "id": 289
+  },
+  {
+    "type": "sentence",
+    "english": "There was also a famous rock singer.",
+    "romaji": "yuumei na rokku kashu mo imashita.",
+    "kanji": "有名なロック歌手もいました。",
+    "kana": "ゆうめいなロックかしゅもいました。",
+    "pos": "noun",
+    "id": 290
+  },
+  {
+    "type": "sentence",
+    "english": "There was not much alcohol. There was no wine either!",
+    "romaji": "osake wa amari arimasen deshita. wain mo arimasen deshita!",
+    "kanji": "お酒はあまりありませんでした。ワインもありませんでした！",
+    "kana": "おさけはあまりありませんでした。ワインもありませんでした！",
+    "id": 291
+  },
+  {
+    "type": "sentence",
+    "english": "This restaurant is quiet and lovely.",
+    "romaji": "kono resutoran wa shizuka de suteki desu.",
+    "kanji": "このレストランは静かで素敵です。",
+    "kana": "このレストランはしずかですてきです。",
+    "id": 292
+  },
+  {
+    "type": "sentence",
+    "english": "This restaurant is on the second floor.",
+    "romaji": "kono resutoran wa nikai ni arimasu.",
+    "kanji": "このレストランは二階にあります。",
+    "kana": "このレストランはにかいにあります。",
+    "id": 293
+  },
+  {
+    "type": "sentence",
+    "english": "The rooftop of this restaurant is quiet and lovely.",
+    "romaji": "kono resutoran no okujou wa shizuka de suteki desu.",
+    "kanji": "このレストランの屋上は静かで素敵です。",
+    "kana": "このレストランのおくじょうはしずかですてきです。",
+    "id": 294
+  },
+  {
+    "type": "sentence",
+    "english": "The pizza shop is on the building's rooftop.",
+    "romaji": "pizaya wa tatemono no okujou ni arimasu.",
+    "kanji": "ピザ屋は建物の屋上にあります。",
+    "kana": "ピザやはたてもののおくじょうにあります。",
+    "id": 295
   }
 ];
