@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Duolingo Lesson Scorecard JSON Exporter
 // @namespace    local.duolingo.scorecard.exporter
-// @version      2.5.0
-// @description  Review lesson answers and export German/Japanese JSON with configurable exercise-type rules.
+// @version      2.6.0
+// @description  Export German/Japanese sentences including incomplete drafts for enrichment.
 // @match        https://www.duolingo.com/*
 // @run-at       document-idle
 // @grant        none
@@ -174,12 +174,19 @@
     else if (mode === 'quoted') {
       const phrase = raw.exerciseType.match(/[“"'‘]([^”"'’]+)[”"'’]/);
       if (phrase) { english = normal(phrase[1]); foreign = raw.correctResponse; }
-    } else if (mode === 'review' && states.language === 'ja' &&
-               isJapanese(raw.prompt) && !/_{2,}/.test(raw.prompt)) {
-      foreign = raw.prompt;
+    } else if (mode === 'review') {
+      // Review exercises: prefer Duolingo's completed response over an
+      // unfinished prompt. Never turn an isolated missing word into a sentence.
+      if (raw.correctResponse) foreign = raw.correctResponse;
+      else if (raw.prompt && !/_{2,}/.test(raw.prompt)) foreign = raw.prompt;
     }
+    // Only prefill kana when the Japanese text is already written solely in
+    // kana and punctuation. Kanji readings must be reviewed separately.
+    const pureKana = foreign && isJapanese(foreign) &&
+      !/[\u3400-\u9fff]/.test(foreign) &&
+      !/[A-Za-z]/.test(foreign);
     return { english, [target]:foreign,
-      ...(states.language === 'ja' ? {romaji:'',kana:''} : {}), _raw:raw };
+      ...(states.language === 'ja' ? {romaji:'',kana:pureKana ? foreign : ''} : {}), _raw:raw };
   }
   function isSkipped(entry) { return (ruleFor(entry._raw.exerciseType)?.mode || 'review') === 'skip'; }
   function remapEntries() {
@@ -193,23 +200,32 @@
   function fields() { return states.language === 'de' ? ['english','german'] : ['english','romaji','kanji','kana']; }
   function complete(entry) { return fields().every(key => normal(entry[key])); }
   function signature(entry) {
-    return fields().map(key => normal(entry[key]).normalize('NFKC').toLocaleLowerCase()).join('\u0001');
+    // Source-language identity is useful even for incomplete drafts.
+    // If the source is missing, don't deduplicate purely by English gloss.
+    const foreign = normal(entry[states.language === 'de' ? 'german' : 'kanji']);
+    return foreign ? foreign.normalize('NFKC').toLocaleLowerCase() : '';
   }
   function duplicateIndices() {
-    const firstSeen = new Set();
-    const duplicates = new Set();
+    const seen = new Set(), duplicates = new Set();
     states.entries.forEach((entry,index) => {
-      if (isSkipped(entry) || !complete(entry)) return;
+      if (isSkipped(entry)) return;
       const key = signature(entry);
-      if (firstSeen.has(key)) duplicates.add(index);
-      else firstSeen.add(key);
+      if (!key) return;
+      if (seen.has(key)) duplicates.add(index);
+      else seen.add(key);
     });
     return duplicates;
   }
-  function output(includeIncomplete=false) {
+  function output(kind = 'complete') {
     let id = Number(states.startId);
     const duplicates = duplicateIndices();
-    return states.entries.filter((e,index) => !isSkipped(e) && !duplicates.has(index) && (includeIncomplete || complete(e))).map(entry => {
+    return states.entries.filter((entry,index) => {
+      if (isSkipped(entry) || duplicates.has(index)) return false;
+      if (!fields().some(key => normal(entry[key]))) return false;
+      if (kind === 'complete') return complete(entry);
+      if (kind === 'needs') return !complete(entry);
+      return true;
+    }).map(entry => {
       const out = {type:'sentence'};
       for (const key of fields()) out[key] = normal(entry[key]);
       out.id = id++;
@@ -218,17 +234,17 @@
   }
   function entryStatus(entry,index,duplicates) {
     if (isSkipped(entry)) return 'Skipped';
-    if (!complete(entry)) return 'Incomplete';
-    return duplicates.has(index) ? 'Duplicate' : 'Complete';
+    if (duplicates.has(index)) return 'Duplicate';
+    return complete(entry) ? 'Complete' : 'Needs enrichment';
   }
   function updateCounts() {
-    const duplicates = duplicateIndices();
-    const ready = states.entries.filter((entry,index) => complete(entry) && !isSkipped(entry) && !duplicates.has(index)).length;
-    const incomplete = states.entries.filter(entry => !isSkipped(entry) && !complete(entry)).length;
+    const dup = duplicateIndices();
+    const active = states.entries.map((e,i) => ({e,i})).filter(x => !isSkipped(x.e) && !dup.has(x.i));
+    const ready = active.filter(x => complete(x.e)).length;
+    const needs = active.filter(x => !complete(x.e)).length;
     const skipped = states.entries.filter(isSkipped).length;
-    const unknown = [...new Set(states.entries.filter(e => !ruleFor(e._raw.exerciseType)).map(e => e._raw.exerciseType))].length;
-    $('#' + PREFIX + 'counts').textContent = `${ready} complete / ${incomplete} incomplete / ${duplicates.size} duplicates / ${skipped} skipped / ${unknown} unknown types`;
-
+    const unknown = new Set(states.entries.filter(e => !ruleFor(e._raw.exerciseType)).map(e => e._raw.exerciseType)).size;
+    $('#' + PREFIX + 'counts').textContent = `${states.entries.length} extracted / ${ready} complete / ${needs} need enrichment / ${dup.size} duplicates / ${skipped} skipped / ${unknown} unknown types`;
   }
   function render() {
     const modal = $('#' + PREFIX + 'overlay');
@@ -250,7 +266,7 @@
         <div class="${PREFIX}fields">${fields().map(key => `<label class="${PREFIX}field"><span>${escapeHTML(key)}</span><input data-entry="${index}" data-field="${key}" value="${escapeHTML(entry[key])}" /></label>`).join('')}</div>`;
       list.append(container);
     });
-    $('#' + PREFIX + 'json').value = JSON.stringify(output(), null, 2);
+    refreshJSON();
   }
   function updatePreview() {
     const modal = $('#' + PREFIX + 'overlay');
@@ -261,20 +277,26 @@
       const tag = $('.' + PREFIX + 'status', row) || $('.' + PREFIX + 'complete', row) || $('.' + PREFIX + 'duplicate', row);
       if (tag) { const status = entryStatus(states.entries[index],index,duplicates); tag.textContent = status; tag.className = PREFIX + (status === 'Complete' ? 'complete' : status === 'Duplicate' ? 'duplicate' : status === 'Skipped' ? 'skipped' : 'status'); }
     });
-    $('#' + PREFIX + 'json').value = JSON.stringify(output(), null, 2);
+    refreshJSON();
+  }
+  function refreshJSON() {
+    const selector = $('#' + PREFIX + 'export-kind');
+    const textarea = $('#' + PREFIX + 'json');
+    if (!selector || !textarea) return;
+    textarea.value = JSON.stringify(output(selector.value), null, 2);
   }
   async function copyJSON() {
     const value = $('#' + PREFIX + 'json').value;
-    if (!value.trim() || value.trim() === '[]') { alert('No completed sentences to copy.'); return; }
+    if (!value.trim() || value.trim() === '[]') { alert('No entries in this export selection.'); return; }
     await navigator.clipboard.writeText(value);
     $('#' + PREFIX + 'message').textContent = 'Copied JSON to clipboard.';
   }
   function downloadJSON() {
     const value = $('#' + PREFIX + 'json').value;
-    if (!value.trim() || value.trim() === '[]') { alert('No completed sentences to download.'); return; }
+    if (!value.trim() || value.trim() === '[]') { alert('No entries in this export selection.'); return; }
     const url = URL.createObjectURL(new Blob([value], {type:'application/json'}));
     const a = document.createElement('a');
-    a.href = url; a.download = `duolingo-${states.language}-${states.startId}.json`; a.click();
+    a.href = url; a.download = `duolingo-${states.language}-${$('#' + PREFIX + 'export-kind').value}-${states.startId}.json`; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
   }
   function downloadFile(text, filename) {
@@ -328,12 +350,13 @@
         <div class="${PREFIX}row"><button id="${PREFIX}add-rule">+ Add rule</button><button id="${PREFIX}export-rules">Download rule settings</button><button id="${PREFIX}import-rules">Import rule settings</button><input type="file" id="${PREFIX}rule-file" accept=".json,application/json" hidden></div>
         <div id="${PREFIX}unknown-types"></div>
       </section>
-      <p class="${PREFIX}muted">Fill missing translations yourself. Japanese kana/romaji are not auto-generated. Only complete, non-skipped, unique entries are exported.</p>
-      <div id="${PREFIX}message" class="${PREFIX}muted">Ready.</div><strong id="${PREFIX}counts">0 complete / 0 incomplete</strong>
+      <p class="${PREFIX}muted">Both languages support draft exports. Missing fields remain empty for later enrichment. Japanese romaji is not generated automatically.</p>
+      <div id="${PREFIX}message" class="${PREFIX}muted">Ready.</div><strong id="${PREFIX}counts">0 extracted / 0 complete / 0 need enrichment</strong>
       <div id="${PREFIX}entries" class="${PREFIX}empty">Click Extract scorecard to begin.</div>
-      <h3>Editable JSON export (complete, unique entries only)</h3><textarea id="${PREFIX}json" rows="12" spellcheck="false">[]</textarea>
+      <div class="${PREFIX}row"><label>Export selection <select id="${PREFIX}export-kind"><option value="all">All drafts (complete + needs enrichment)</option><option value="needs">Needs enrichment only</option><option value="complete">Complete only</option></select></label></div>
+      <h3>Editable JSON preview</h3><textarea id="${PREFIX}json" rows="12" spellcheck="false">[]</textarea>
       <div class="${PREFIX}row"><button id="${PREFIX}refresh">Regenerate from entries</button><button id="${PREFIX}copy">Copy JSON</button><button id="${PREFIX}download">Download JSON</button></div>
-      <p class="${PREFIX}muted">IDs increment across exported complete entries, not missing entries. You can edit the JSON area before copying or downloading.</p>
+      <p class="${PREFIX}muted">IDs increment consecutively within the selected output. Drafts may contain empty fields; do not import them as finished records. You can edit the JSON area before copying or downloading.</p>
     </section>`;
     // Keep the exporter inside the scorecard DOM hierarchy so Duolingo does
     // not interpret a click in the export window as a click outside the scorecard.
@@ -377,11 +400,13 @@
         });
         states.entries = raw.map(newEntry);
         render(); renderRules();
-        $('#' + PREFIX + 'message').textContent = `Extracted ${raw.length} exercises. Review incomplete entries.`;
+        $('#' + PREFIX + 'message').textContent = `Extracted ${raw.length} exercises. Export all drafts or only entries needing enrichment.`;
       } catch(err) { const msg = $('#' + PREFIX + 'message'); if (msg) msg.textContent = `Extraction error: ${err.message}`; }
       finally { states.extracting = false; if (button.isConnected) button.disabled = false; }
     };
     $('#' + PREFIX + 'refresh').onclick = updatePreview;
+    $('#' + PREFIX + 'export-kind').value = 'all';
+    $('#' + PREFIX + 'export-kind').addEventListener('change', refreshJSON);
     $('#' + PREFIX + 'copy').onclick = () => copyJSON().catch(err => { $('#' + PREFIX + 'message').textContent = `Copy failed: ${err.message}`; });
     $('#' + PREFIX + 'download').onclick = downloadJSON;
     $('#' + PREFIX + 'toggle-rules').onclick = () => {
@@ -439,10 +464,10 @@
     let launch = $('#' + PREFIX + 'launch');
     if (destroyed) return;
     if (!visible) { launch?.remove(); return; }
-    if (!launch || !launch.dataset.dlseV25) {
+    if (!launch || !launch.dataset.dlseV26) {
       launch?.remove();
       launch = document.createElement('button');
-      launch.dataset.dlseV25 = '1';
+      launch.dataset.dlseV26 = '1';
       launch.id = PREFIX + 'launch';
       launch.type = 'button';
       launch.textContent = 'Export lesson';
@@ -471,7 +496,7 @@
   // window.DuolingoExporter.destroy();
   // window.DuolingoExporter.open();
   window.DuolingoExporter = {
-    version: '2.5.0',
+    version: '2.6.0',
     open: () => { if (!destroyed) openModal(); },
     destroy: () => {
       if (destroyed) return;
@@ -482,7 +507,7 @@
       document.getElementById(PREFIX + 'overlay')?.remove();
       document.getElementById(PREFIX + 'launch')?.remove();
       document.getElementById(PREFIX + 'style')?.remove();
-      if (window.DuolingoExporter?.version === '2.5.0') delete window.DuolingoExporter;
+      if (window.DuolingoExporter?.version === '2.6.0') delete window.DuolingoExporter;
     }
   };
 })();
